@@ -24,13 +24,13 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/WorkspaceResponse"
-  /workspaces/{workspaceId}/tokens:
+  /workspaces/{id}/invites:
     get:
       tags:
-      - api-token-controller
-      operationId: listTokens
+      - invite-controller
+      operationId: listPendingInvites
       parameters:
-      - name: workspaceId
+      - name: id
         in: path
         required: true
         schema:
@@ -44,32 +44,7 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/ApiTokenResponse"
-    post:
-      tags:
-      - api-token-controller
-      operationId: createToken
-      parameters:
-      - name: workspaceId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CreateApiTokenRequest"
-        required: true
-      responses:
-        "201":
-          description: Created
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiTokenResponse"
-  /workspaces/{id}/invites:
+                  $ref: "#/components/schemas/InviteResponse"
     post:
       tags:
       - invite-controller
@@ -94,6 +69,46 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/InviteResponse"
+  /workspaces/{id}/invites/{inviteId}/resend:
+    post:
+      tags:
+      - invite-controller
+      operationId: resendInvite
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: inviteId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/InviteResponse"
+  /workspaces/{id}/access:
+    post:
+      tags:
+      - user-workspace-controller
+      operationId: registerAccess
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
   /invites/accept:
     post:
       tags:
@@ -155,6 +170,20 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/WorkspaceMemberResponse"
+  /me/workspaces:
+    get:
+      tags:
+      - user-workspace-controller
+      operationId: listUserWorkspaces
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/UserWorkspaceResponse"
   /invites/{token}/info:
     get:
       tags:
@@ -173,27 +202,6 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/InviteInfoResponse"
-  /workspaces/{workspaceId}/tokens/{id}:
-    delete:
-      tags:
-      - api-token-controller
-      operationId: revokeToken
-      parameters:
-      - name: workspaceId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      responses:
-        "204":
-          description: No Content
   /workspaces/{id}/members/{userId}:
     delete:
       tags:
@@ -211,6 +219,27 @@ paths:
         required: true
         schema:
           type: string
+      responses:
+        "204":
+          description: No Content
+  /workspaces/{id}/invites/{inviteId}:
+    delete:
+      tags:
+      - invite-controller
+      operationId: revokeInvite
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: inviteId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
       responses:
         "204":
           description: No Content
@@ -240,33 +269,6 @@ components:
           type: string
         ownerId:
           type: string
-        createdAt:
-          type: string
-          format: date-time
-    CreateApiTokenRequest:
-      type: object
-      properties:
-        name:
-          type: string
-          minLength: 1
-      required:
-      - name
-    ApiTokenResponse:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        name:
-          type: string
-        plainToken:
-          type: string
-        lastUsedAt:
-          type: string
-          format: date-time
-        revokedAt:
-          type: string
-          format: date-time
         createdAt:
           type: string
           format: date-time
@@ -306,6 +308,7 @@ components:
           - PENDING
           - ACCEPTED
           - EXPIRED
+          - REVOKED
         expiresAt:
           type: string
           format: date-time
@@ -349,6 +352,25 @@ components:
         joinedAt:
           type: string
           format: date-time
+    UserWorkspaceResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
+        role:
+          type: string
+          enum:
+          - ADMIN
+          - EDITOR
+          - VIEWER
+        lastAccessedAt:
+          type: string
+          format: date-time
     InviteInfoResponse:
       type: object
       properties:
@@ -371,3 +393,4 @@ components:
           - PENDING
           - ACCEPTED
           - EXPIRED
+          - REVOKED
