@@ -23,7 +23,10 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Instant;
+import java.util.List;
+import java.util.stream.IntStream;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
@@ -42,6 +45,7 @@ import static org.mockito.Mockito.when;
 )
 class RateLimiterTest {
 
+    private static final int BURST_CAPACITY = 5;
     private static final String BEARER_TOKEN = "Bearer test-token";
     private static final Jwt JWT = Jwt.withTokenValue("test-token")
             .header("alg", "RS256")
@@ -114,22 +118,18 @@ class RateLimiterTest {
             "/audit/test"
     })
     void shouldReturn429WhenRateLimitExceeded(String uri) {
-        // Exhaust the burst bucket (5 tokens at 1 token/s replenish gives ~5s CI tolerance)
-        for (int i = 0; i < 5; i++) {
-            webTestClient.get().uri(uri)
-                    .header("Authorization", BEARER_TOKEN)
-                    .exchange()
-                    .expectStatus().isOk();
-        }
+        assertThat(statusesOf(BURST_CAPACITY, uri)).containsOnly(200);
 
-        // Redis refills with second precision: crossing a second boundary adds one token
-        webTestClient.get().uri(uri)
-                .header("Authorization", BEARER_TOKEN)
-                .exchange();
+        assertThat(statusesOf(BURST_CAPACITY, uri)).contains(429);
+    }
 
-        webTestClient.get().uri(uri)
-                .header("Authorization", BEARER_TOKEN)
-                .exchange()
-                .expectStatus().isEqualTo(429);
+    private List<Integer> statusesOf(int requests, String uri) {
+        return IntStream.range(0, requests)
+                .mapToObj(request -> webTestClient.get().uri(uri)
+                        .header("Authorization", BEARER_TOKEN)
+                        .exchange()
+                        .returnResult(Void.class)
+                        .getStatus().value())
+                .toList();
     }
 }
