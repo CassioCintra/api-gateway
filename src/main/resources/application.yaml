@@ -24,15 +24,40 @@ spring:
           routes:
 
             # ── ms-auth ───────────────────────────────────────────────────────────
-            - id: ms-auth
+            - id: ms-auth-register
               uri: ${MS_AUTH_URI:http://ms-auth:9000}
               predicates:
-                - Path=/auth/**
+                - Path=/auth/register
               filters:
                 - name: RequestRateLimiter
                   args:
                     redis-rate-limiter.replenishRate: ${RATE_AUTH_REPLENISH:10}
                     redis-rate-limiter.burstCapacity: ${RATE_AUTH_BURST:20}
+                    redis-rate-limiter.requestedTokens: 1
+                    key-resolver: "#{@clientIpKeyResolver}"
+
+            - id: ms-auth-login
+              uri: ${MS_AUTH_URI:http://ms-auth:9000}
+              predicates:
+                - Path=/oauth2/authorize,/login,/connect/logout,/default-ui.css
+              filters:
+                - PreserveHostHeader
+                - name: RequestRateLimiter
+                  args:
+                    redis-rate-limiter.replenishRate: ${RATE_LOGIN_REPLENISH:10}
+                    redis-rate-limiter.burstCapacity: ${RATE_LOGIN_BURST:20}
+                    redis-rate-limiter.requestedTokens: 1
+                    key-resolver: "#{@clientIpKeyResolver}"
+
+            - id: ms-auth-token
+              uri: ${MS_AUTH_URI:http://ms-auth:9000}
+              predicates:
+                - Path=/oauth2/token,/oauth2/revoke
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    redis-rate-limiter.replenishRate: ${RATE_TOKEN_REPLENISH:50}
+                    redis-rate-limiter.burstCapacity: ${RATE_TOKEN_BURST:100}
                     redis-rate-limiter.requestedTokens: 1
                     key-resolver: "#{@authorizationHeaderKeyResolver}"
 
@@ -64,18 +89,30 @@ spring:
                     redis-rate-limiter.requestedTokens: 1
                     key-resolver: "#{@authorizationHeaderKeyResolver}"
 
-            # ── ms-dashboard ──────────────────────────────────────────────────────
-            # Serviço ainda não implementado (Fase 6). Porta e context-path a confirmar.
-            - id: ms-dashboard
-              uri: ${MS_DASHBOARD_URI:http://ms-dashboard:8083}
+            # ── ms-workspace-management — usuário e convites ──────────────────────
+            - id: ms-workspace-me
+              uri: ${MS_WORKSPACE_URI:http://ms-workspace-management:8082}
               predicates:
-                - Path=/dashboard/**
+                - Path=/me/**
               filters:
-                - RewritePath=/dashboard/(?<segment>.*), /dashboard/v1/$\{segment}
+                - RewritePath=/me(?<segment>.*), /users/v1/me$\{segment}
                 - name: RequestRateLimiter
                   args:
-                    redis-rate-limiter.replenishRate: ${RATE_DASHBOARD_REPLENISH:30}
-                    redis-rate-limiter.burstCapacity: ${RATE_DASHBOARD_BURST:60}
+                    redis-rate-limiter.replenishRate: ${RATE_ME_REPLENISH:30}
+                    redis-rate-limiter.burstCapacity: ${RATE_ME_BURST:60}
+                    redis-rate-limiter.requestedTokens: 1
+                    key-resolver: "#{@authorizationHeaderKeyResolver}"
+
+            - id: ms-workspace-invites
+              uri: ${MS_WORKSPACE_URI:http://ms-workspace-management:8082}
+              predicates:
+                - Path=/invites/**
+              filters:
+                - RewritePath=/invites(?<segment>.*), /users/v1/invites$\{segment}
+                - name: RequestRateLimiter
+                  args:
+                    redis-rate-limiter.replenishRate: ${RATE_INVITES_REPLENISH:30}
+                    redis-rate-limiter.burstCapacity: ${RATE_INVITES_BURST:60}
                     redis-rate-limiter.requestedTokens: 1
                     key-resolver: "#{@authorizationHeaderKeyResolver}"
 
@@ -95,7 +132,7 @@ spring:
                     key-resolver: "#{@authorizationHeaderKeyResolver}"
 
 auth:
-  public-issuer-uri: ${AUTH_PUBLIC_ISSUER_URI:http://localhost:9000}
+  public-issuer-uri: ${AUTH_PUBLIC_ISSUER_URI:http://localhost:8090}
 
 springdoc:
   swagger-ui:
@@ -115,8 +152,6 @@ springdoc:
         url: /openapi/ms-workspace-management.yaml
       - name: ms-audit
         url: /openapi/ms-audit.yaml
-      - name: ms-dashboard
-        url: /openapi/ms-dashboard.yaml
 
 management:
   endpoints:

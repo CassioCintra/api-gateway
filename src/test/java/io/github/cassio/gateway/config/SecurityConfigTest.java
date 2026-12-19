@@ -48,7 +48,6 @@ class SecurityConfigTest {
         registry.add("MS_AUTH_URI", () -> wireMockUrl);
         registry.add("MS_FEATURE_FLAGS_URI", () -> wireMockUrl);
         registry.add("MS_WORKSPACE_URI", () -> wireMockUrl);
-        registry.add("MS_DASHBOARD_URI", () -> wireMockUrl);
         registry.add("MS_AUDIT_URI", () -> wireMockUrl);
     }
 
@@ -91,7 +90,11 @@ class SecurityConfigTest {
     @ValueSource(strings = {
             "/flags/",
             "/workspaces/",
-            "/dashboard/",
+            "/me/workspaces",
+            "/invites/accept",
+            "/auth/admin/clients",
+            "/auth/users",
+            "/oauth2/introspect",
             "/audit/"
     })
     void shouldRejectUnauthenticatedRequestsOnProtectedRoutes(String uri) {
@@ -101,10 +104,20 @@ class SecurityConfigTest {
                 .expectStatus().isUnauthorized();
     }
 
-    @Test
-    void shouldPermitAuthEndpointsWithoutToken() {
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "/auth/register",
+            "/oauth2/authorize",
+            "/oauth2/token",
+            "/oauth2/revoke",
+            "/login",
+            "/connect/logout",
+            "/default-ui.css",
+            "/invites/abc/info"
+    })
+    void shouldPermitPublicEndpointsWithoutToken(String uri) {
         webTestClient.get()
-                .uri("/auth/any")
+                .uri(uri)
                 .exchange()
                 .expectStatus().isOk();
     }
@@ -130,8 +143,7 @@ class SecurityConfigTest {
             "/openapi/ms-auth.yaml",
             "/openapi/ms-feature-flags.yaml",
             "/openapi/ms-workspace-management.yaml",
-            "/openapi/ms-audit.yaml",
-            "/openapi/ms-dashboard.yaml"
+            "/openapi/ms-audit.yaml"
     })
     void shouldRejectOpenApiSpecsWithoutToken(String uri) {
         webTestClient.get()

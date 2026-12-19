@@ -13,7 +13,7 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class OpenApiConfig {
 
-    @Value("${auth.public-issuer-uri:http://localhost:9000}")
+    @Value("${auth.public-issuer-uri:http://localhost:8090}")
     private String publicIssuerUri;
 
     @Bean

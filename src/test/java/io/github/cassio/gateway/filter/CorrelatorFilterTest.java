@@ -1,6 +1,9 @@
 package io.github.cassio.gateway.filter;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.core.Ordered;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
@@ -74,6 +77,16 @@ class CorrelatorFilterTest {
         String responseCorrelator = exchange.getResponse().getHeaders().getFirst(CorrelatorFilter.HEADER);
         String downstreamCorrelator = captured[0].getRequest().getHeaders().getFirst(CorrelatorFilter.HEADER);
         assertThat(downstreamCorrelator).isNotBlank().isEqualTo(responseCorrelator);
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void shouldNotLogTheIdToken(CapturedOutput output) {
+        var exchange = exchangeFor("/connect/logout?id_token_hint=header.payload.signature&client_id=bff-dashboard");
+
+        filter.filter(exchange, ex -> Mono.empty()).block();
+
+        assertThat(output).contains("client_id=bff-dashboard").doesNotContain("header.payload.signature");
     }
 
     private static MockServerWebExchange exchangeFor(String uri) {
