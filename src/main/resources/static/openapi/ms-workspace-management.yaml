@@ -94,6 +94,76 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/InviteResponse"
+  /workspaces/{id}/applications:
+    get:
+      tags:
+      - application-controller
+      operationId: listApplications
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ApplicationResponse"
+    post:
+      tags:
+      - application-controller
+      operationId: createApplication
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateApplicationRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApplicationCredentialsResponse"
+  /workspaces/{id}/applications/{applicationId}/secret:
+    post:
+      tags:
+      - application-controller
+      operationId: renewSecret
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApplicationCredentialsResponse"
   /workspaces/{id}/access:
     post:
       tags:
@@ -262,6 +332,27 @@ paths:
       responses:
         "204":
           description: No Content
+  /workspaces/{id}/applications/{applicationId}:
+    delete:
+      tags:
+      - application-controller
+      operationId: revokeApplication
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: No Content
 components:
   schemas:
     CreateWorkspaceRequest:
@@ -334,6 +425,27 @@ components:
         createdAt:
           type: string
           format: date-time
+    CreateApplicationRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 100
+          minLength: 0
+      required:
+      - name
+    ApplicationCredentialsResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        clientId:
+          type: string
+        clientSecret:
+          type: string
     AcceptInviteRequest:
       type: object
       properties:
@@ -383,6 +495,21 @@ components:
           - ADMIN
           - EDITOR
           - VIEWER
+    ApplicationResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        clientId:
+          type: string
+        createdBy:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
     UserWorkspaceResponse:
       type: object
       properties:

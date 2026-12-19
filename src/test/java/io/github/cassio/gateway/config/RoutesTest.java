@@ -4,6 +4,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpMethod;
@@ -113,5 +114,18 @@ class RoutesTest {
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody(String.class).isEqualTo(expectedPath);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "/flags/internal/workspaces/abc/read-access",
+            "/flags/%69nternal/workspaces/abc/read-access"
+    })
+    void shouldNotExposeInternalRoutes(String uri) {
+        webTestClient.put()
+                .uri(URI.create("http://localhost:" + port + uri))
+                .header("Authorization", "Bearer test-token")
+                .exchange()
+                .expectStatus().isForbidden();
     }
 }
