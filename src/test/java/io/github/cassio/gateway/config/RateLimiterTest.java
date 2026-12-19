@@ -2,6 +2,7 @@ package io.github.cassio.gateway.config;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -39,7 +40,10 @@ import static org.mockito.Mockito.when;
                 "RATE_AUTH_REPLENISH=1",      "RATE_AUTH_BURST=5",
                 "RATE_FLAGS_REPLENISH=1",     "RATE_FLAGS_BURST=5",
                 "RATE_WORKSPACES_REPLENISH=1","RATE_WORKSPACES_BURST=5",
-                "RATE_DASHBOARD_REPLENISH=1", "RATE_DASHBOARD_BURST=5",
+                "RATE_LOGIN_REPLENISH=1",     "RATE_LOGIN_BURST=5",
+                "RATE_TOKEN_REPLENISH=1",     "RATE_TOKEN_BURST=5",
+                "RATE_ME_REPLENISH=1",        "RATE_ME_BURST=5",
+                "RATE_INVITES_REPLENISH=1",   "RATE_INVITES_BURST=5",
                 "RATE_AUDIT_REPLENISH=1",     "RATE_AUDIT_BURST=5"
         }
 )
@@ -70,7 +74,6 @@ class RateLimiterTest {
         registry.add("MS_AUTH_URI",          () -> url);
         registry.add("MS_FEATURE_FLAGS_URI", () -> url);
         registry.add("MS_WORKSPACE_URI",     () -> url);
-        registry.add("MS_DASHBOARD_URI",     () -> url);
         registry.add("MS_AUDIT_URI",         () -> url);
     }
 
@@ -102,7 +105,8 @@ class RateLimiterTest {
     WebTestClient webTestClient;
 
     @BeforeEach
-    void setUp() {
+    void setUp() throws Exception {
+        REDIS.execInContainer("redis-cli", "FLUSHALL");
         webTestClient = WebTestClient.bindToServer()
                 .baseUrl("http://localhost:" + port)
                 .build();
@@ -111,10 +115,13 @@ class RateLimiterTest {
 
     @ParameterizedTest
     @ValueSource(strings = {
-            "/auth/login",
+            "/auth/register",
+            "/login",
+            "/oauth2/token",
+            "/invites/test",
+            "/me/workspaces",
             "/flags/evaluate",
             "/workspaces/test",
-            "/dashboard/test",
             "/audit/test"
     })
     void shouldReturn429WhenRateLimitExceeded(String uri) {
@@ -123,13 +130,24 @@ class RateLimiterTest {
         assertThat(statusesOf(BURST_CAPACITY, uri)).contains(429);
     }
 
+    @Test
+    void shouldLimitLoginAttemptsEvenWhenTheAuthorizationHeaderChanges() {
+        var statuses = IntStream.range(0, 2 * BURST_CAPACITY)
+                .mapToObj(attempt -> statusOf("/connect/logout", "Basic attempt-" + attempt))
+                .toList();
+
+        assertThat(statuses).contains(429);
+    }
+
     private List<Integer> statusesOf(int requests, String uri) {
-        return IntStream.range(0, requests)
-                .mapToObj(request -> webTestClient.get().uri(uri)
-                        .header("Authorization", BEARER_TOKEN)
+        return IntStream.range(0, requests).mapToObj(request -> statusOf(uri, BEARER_TOKEN)).toList();
+    }
+
+    private int statusOf(String uri, String authorization) {
+        return webTestClient.get().uri(uri)
+                        .header("Authorization", authorization)
                         .exchange()
                         .returnResult(Void.class)
-                        .getStatus().value())
-                .toList();
+                        .getStatus().value();
     }
 }

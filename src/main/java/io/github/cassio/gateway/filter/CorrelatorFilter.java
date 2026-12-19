@@ -11,6 +11,7 @@ import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 @Slf4j
 @Component
@@ -18,6 +19,7 @@ public class CorrelatorFilter implements GlobalFilter, Ordered {
 
     public static final String HEADER = "X-Correlator";
     public static final String MDC_KEY = "correlator";
+    private static final Pattern ID_TOKEN_HINT = Pattern.compile("(id_token_hint=)[^&]*");
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
@@ -68,6 +70,6 @@ public class CorrelatorFilter implements GlobalFilter, Ordered {
     private String buildUri(ServerHttpRequest request) {
         String path = request.getURI().getPath();
         String query = request.getURI().getRawQuery();
-        return query != null ? path + "?" + query : path;
+        return query != null ? path + "?" + ID_TOKEN_HINT.matcher(query).replaceAll("$1***") : path;
     }
 }

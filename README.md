@@ -19,13 +19,16 @@ Ponto de entrada único do ecossistema Switchboard. Recebe todas as requisiçõe
 
 | Prefixo externo | Serviço de destino | Path no serviço |
 |---|---|---|
-| `/auth/**` | ms-auth `:9000` | `/auth/**` (pass-through) |
+| `/auth/register` | ms-auth `:9000` | igual |
+| `/oauth2/authorize`, `/login`, `/connect/logout`, `/default-ui.css` | ms-auth `:9000` | igual (telas de login e logout) |
+| `/oauth2/token`, `/oauth2/revoke` | ms-auth `:9000` | igual (tokens pedidos pelo BFF) |
+| `/me/**` | ms-workspace-management `:8082` | `/users/v1/me/**` |
+| `/invites/**` | ms-workspace-management `:8082` | `/users/v1/invites/**` |
 | `/flags/**` | ms-feature-flags `:8081` | `/feature-flag/v1/**` |
 | `/workspaces/**` | ms-workspace-management `:8082` | `/users/v1/workspaces/**` |
-| `/dashboard/**` | ms-dashboard `:8083` | `/dashboard/v1/**` *(Fase 6)* |
 | `/audit/**` | ms-audit `:8084` | `/audit/v1/**` *(Fase 5)* |
 
-> `/auth/**` não exige JWT — o ms-auth gerencia sua própria autenticação (login, registro, OAuth2).
+> Não exigem JWT: as rotas do ms-auth acima e `GET /invites/{token}/info`. O resto do ms-auth (`/auth/admin/**`, `/auth/users`, `/internal/**`) e `/flags/internal/**` não são acessíveis pelo gateway.
 
 ---
 
@@ -61,7 +64,6 @@ cp target/openapi.yaml ../gateway/src/main/resources/static/openapi/ms-<nome>.ya
 | `static/openapi/ms-feature-flags.yaml` | ms-feature-flags `:8081` |
 | `static/openapi/ms-workspace-management.yaml` | ms-workspace-management `:8082` |
 | `static/openapi/ms-audit.yaml` | ms-audit `:8084` |
-| `static/openapi/ms-dashboard.yaml` | ms-dashboard `:8083` |
 
 ---
 
@@ -76,8 +78,9 @@ spring.security.oauth2.resourceserver.jwt.issuer-uri: http://ms-auth:9000
 O `SecurityConfig` define duas regras:
 
 ```
-/auth/**  →  permitAll   (login, registro, OAuth2 token endpoint)
-/**       →  authenticated() com Bearer JWT
+/flags/internal/**                  →  negado
+rotas do ms-auth, convite público   →  permitAll
+/**                                 →  authenticated() com Bearer JWT
 ```
 
 O `KeyResolver` extrai a chave de rate limiting do header `Authorization`. Se ausente, usa o IP do cliente.
@@ -90,10 +93,13 @@ Aplicado a **todas as rotas** via `RedisRateLimiter` (token bucket). A chave é 
 
 | Rota | `replenishRate` | `burstCapacity` | Variáveis de ambiente |
 |---|---|---|---|
-| `/auth/**` | 10 req/s | 20 req/s | `RATE_AUTH_REPLENISH` / `RATE_AUTH_BURST` |
+| `/auth/register` (por IP) | 10 req/s | 20 req/s | `RATE_AUTH_REPLENISH` / `RATE_AUTH_BURST` |
+| Login e logout (por IP) | 10 req/s | 20 req/s | `RATE_LOGIN_REPLENISH` / `RATE_LOGIN_BURST` |
+| `/oauth2/token`, `/oauth2/revoke` | 50 req/s | 100 req/s | `RATE_TOKEN_REPLENISH` / `RATE_TOKEN_BURST` |
+| `/me/**` | 30 req/s | 60 req/s | `RATE_ME_REPLENISH` / `RATE_ME_BURST` |
+| `/invites/**` | 30 req/s | 60 req/s | `RATE_INVITES_REPLENISH` / `RATE_INVITES_BURST` |
 | `/flags/**` | 20 req/s | 40 req/s | `RATE_FLAGS_REPLENISH` / `RATE_FLAGS_BURST` |
 | `/workspaces/**` | 30 req/s | 60 req/s | `RATE_WORKSPACES_REPLENISH` / `RATE_WORKSPACES_BURST` |
-| `/dashboard/**` | 30 req/s | 60 req/s | `RATE_DASHBOARD_REPLENISH` / `RATE_DASHBOARD_BURST` |
 | `/audit/**` | 20 req/s | 40 req/s | `RATE_AUDIT_REPLENISH` / `RATE_AUDIT_BURST` |
 
 Requisições acima do burst recebem `429 Too Many Requests`.
@@ -108,20 +114,17 @@ Requisições acima do burst recebem `429 Too Many Requests`.
 | `MS_AUTH_URI` | `http://ms-auth:9000` | URI de roteamento do ms-auth |
 | `MS_FEATURE_FLAGS_URI` | `http://ms-feature-flags:8081` | URI do ms-feature-flags |
 | `MS_WORKSPACE_URI` | `http://ms-workspace-management:8082` | URI do ms-workspace-management |
-| `MS_DASHBOARD_URI` | `http://ms-dashboard:8083` | URI do ms-dashboard |
 | `MS_AUDIT_URI` | `http://ms-audit:8084` | URI do ms-audit |
 | `REDIS_HOST` | `localhost` | Host do Redis |
 | `REDIS_PORT` | `6379` | Porta do Redis |
-| `AUTH_PUBLIC_ISSUER_URI` | `http://localhost:9000` | Issuer URI público (usado pelo Swagger UI para OAuth2) |
+| `AUTH_PUBLIC_ISSUER_URI` | `http://localhost:8090` | Issuer URI público (usado pelo Swagger UI para OAuth2) |
 | `GATEWAY_PUBLIC_URL` | `http://localhost:8090` | URL pública do gateway (OAuth2 redirect do Swagger UI) |
-| `RATE_AUTH_REPLENISH` | `10` | Rate limit replenish de `/auth/**` (req/s) |
-| `RATE_AUTH_BURST` | `20` | Rate limit burst de `/auth/**` (req/s) |
+| `RATE_AUTH_REPLENISH` | `10` | Rate limit replenish de `/auth/register` (req/s) |
+| `RATE_AUTH_BURST` | `20` | Rate limit burst de `/auth/register` (req/s) |
 | `RATE_FLAGS_REPLENISH` | `20` | Rate limit replenish de `/flags/**` (req/s) |
 | `RATE_FLAGS_BURST` | `40` | Rate limit burst de `/flags/**` (req/s) |
 | `RATE_WORKSPACES_REPLENISH` | `30` | Rate limit replenish de `/workspaces/**` (req/s) |
 | `RATE_WORKSPACES_BURST` | `60` | Rate limit burst de `/workspaces/**` (req/s) |
-| `RATE_DASHBOARD_REPLENISH` | `30` | Rate limit replenish de `/dashboard/**` (req/s) |
-| `RATE_DASHBOARD_BURST` | `60` | Rate limit burst de `/dashboard/**` (req/s) |
 | `RATE_AUDIT_REPLENISH` | `20` | Rate limit replenish de `/audit/**` (req/s) |
 | `RATE_AUDIT_BURST` | `40` | Rate limit burst de `/audit/**` (req/s) |
 
@@ -161,7 +164,7 @@ Os testes requerem Docker para o Testcontainers (Redis). O `ReactiveJwtDecoder` 
 | Teste | O que verifica |
 |---|---|
 | `GatewayApplicationTests` | Contexto Spring carrega sem erros |
-| `SecurityConfigTest` | `/flags/**` sem JWT → `401`; `/auth/**` sem JWT → não `401` |
+| `SecurityConfigTest` | `/flags/**` sem JWT → `401`; rotas públicas sem JWT → não `401` |
 | `RateLimiterTest` | Rate limiting aplicado por rota conforme configuração |
 | `CorrelatorFilterTest` | `X-Correlator` propagado ou gerado; exposto no response |
 
