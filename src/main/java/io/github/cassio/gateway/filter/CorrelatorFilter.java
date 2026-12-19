@@ -2,12 +2,12 @@ package io.github.cassio.gateway.filter;
 
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
-import org.springframework.cloud.gateway.filter.GatewayFilterChain;
-import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
 import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
+import org.springframework.web.server.WebFilter;
+import org.springframework.web.server.WebFilterChain;
 import reactor.core.publisher.Mono;
 
 import java.util.UUID;
@@ -15,15 +15,18 @@ import java.util.regex.Pattern;
 
 @Slf4j
 @Component
-public class CorrelatorFilter implements GlobalFilter, Ordered {
+public class CorrelatorFilter implements WebFilter, Ordered {
 
     public static final String HEADER = "X-Correlator";
     public static final String MDC_KEY = "correlator";
+    private static final String HEALTH_CHECK_PATH = "/actuator/health";
+    private static final Pattern INVITE_TOKEN = Pattern.compile("(/invites/)[^/]+(/info)");
     private static final Pattern ID_TOKEN_HINT = Pattern.compile("(id_token_hint=)[^&]*");
 
     @Override
-    public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
+    public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
         ServerHttpRequest request = exchange.getRequest();
+        if (request.getURI().getPath().equals(HEALTH_CHECK_PATH)) return chain.filter(exchange);
 
         String correlator = request.getHeaders().getFirst(HEADER);
         boolean propagated = correlator != null && !correlator.isBlank();
@@ -36,6 +39,8 @@ public class CorrelatorFilter implements GlobalFilter, Ordered {
         final long start = System.currentTimeMillis();
 
         exchange.getResponse().getHeaders().set(HEADER, finalCorrelator);
+        exchange.getResponse().beforeCommit(() -> Mono.fromRunnable(
+                () -> exchange.getResponse().getHeaders().set(HEADER, finalCorrelator)));
 
         ServerWebExchange mutatedExchange = exchange.mutate()
                 .request(r -> r.header(HEADER, finalCorrelator))
@@ -68,7 +73,7 @@ public class CorrelatorFilter implements GlobalFilter, Ordered {
     }
 
     private String buildUri(ServerHttpRequest request) {
-        String path = request.getURI().getPath();
+        String path = INVITE_TOKEN.matcher(request.getURI().getPath()).replaceAll("$1***$2");
         String query = request.getURI().getRawQuery();
         return query != null ? path + "?" + ID_TOKEN_HINT.matcher(query).replaceAll("$1***") : path;
     }

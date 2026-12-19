@@ -2,6 +2,11 @@ package io.github.cassio.gateway.config;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.security.oauth2.jwt.Jwt;
+import reactor.core.publisher.Mono;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -21,6 +26,10 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
 
 @Testcontainers(disabledWithoutDocker = true)
 @SpringBootTest(
@@ -150,5 +159,33 @@ class SecurityConfigTest {
                 .uri(uri)
                 .exchange()
                 .expectStatus().isUnauthorized();
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void shouldLogRefusedRequests(CapturedOutput output) {
+        webTestClient.get()
+                .uri("/workspaces")
+                .header("X-Correlator", "trace-refused")
+                .exchange()
+                .expectStatus().isUnauthorized()
+                .expectHeader().valueEquals("X-Correlator", "trace-refused");
+
+        assertThat(output).containsPattern("\\[trace-refused] .* ← GET /workspaces \\[Status:401");
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void shouldLogTheStatusOfUnknownRoutes(CapturedOutput output) {
+        when(jwtDecoder.decode(anyString())).thenReturn(Mono.just(
+                Jwt.withTokenValue("token").header("alg", "none").subject("user").build()));
+
+        webTestClient.get()
+                .uri("/unknown")
+                .header("Authorization", "Bearer token")
+                .exchange()
+                .expectStatus().isNotFound();
+
+        assertThat(output).containsPattern("← GET /unknown \\[Status:404");
     }
 }

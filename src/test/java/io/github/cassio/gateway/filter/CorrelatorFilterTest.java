@@ -4,11 +4,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
-import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.core.Ordered;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.web.server.MockServerWebExchange;
 import org.springframework.web.server.ServerWebExchange;
+import org.springframework.web.server.WebFilterChain;
 import reactor.core.publisher.Mono;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -23,9 +23,19 @@ class CorrelatorFilterTest {
     }
 
     @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void shouldNotLogTheInviteToken(CapturedOutput output) {
+        filter.filter(exchangeFor("/invites/secret-token/info"), ex -> Mono.empty()).block();
+
+        assertThat(output)
+                .contains("→ GET /invites/***/info", "← GET /invites/***/info")
+                .doesNotContain("secret-token");
+    }
+
+    @Test
     void shouldGenerateCorrelatorWhenAbsentFromRequest() {
         MockServerWebExchange exchange = exchangeFor("/flags/test");
-        GatewayFilterChain chain = ex -> Mono.empty();
+        WebFilterChain chain = ex -> Mono.empty();
 
         filter.filter(exchange, chain).block();
 
@@ -37,7 +47,7 @@ class CorrelatorFilterTest {
     void shouldPropagateCorrelatorWhenPresentInRequest() {
         String incoming = "existing-correlator-id";
         MockServerWebExchange exchange = exchangeFor("/flags/test", incoming);
-        GatewayFilterChain chain = ex -> Mono.empty();
+        WebFilterChain chain = ex -> Mono.empty();
 
         filter.filter(exchange, chain).block();
 
@@ -51,7 +61,7 @@ class CorrelatorFilterTest {
         MockServerWebExchange exchange = exchangeFor("/flags/test", incoming);
 
         ServerWebExchange[] captured = new ServerWebExchange[1];
-        GatewayFilterChain chain = ex -> {
+        WebFilterChain chain = ex -> {
             captured[0] = ex;
             return Mono.empty();
         };
@@ -67,7 +77,7 @@ class CorrelatorFilterTest {
         MockServerWebExchange exchange = exchangeFor("/flags/test");
 
         ServerWebExchange[] captured = new ServerWebExchange[1];
-        GatewayFilterChain chain = ex -> {
+        WebFilterChain chain = ex -> {
             captured[0] = ex;
             return Mono.empty();
         };
@@ -87,6 +97,26 @@ class CorrelatorFilterTest {
         filter.filter(exchange, ex -> Mono.empty()).block();
 
         assertThat(output).contains("client_id=bff-dashboard").doesNotContain("header.payload.signature");
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void shouldNotLogHealthChecks(CapturedOutput output) {
+        filter.filter(exchangeFor("/actuator/health"), ex -> Mono.empty()).block();
+
+        assertThat(output).doesNotContain("/actuator/health");
+    }
+
+    @Test
+    void shouldReturnASingleCorrelatorWhenTheServiceAlsoSendsIt() {
+        var exchange = exchangeFor("/flags/test", "trace-1");
+
+        filter.filter(exchange, ex -> {
+            ex.getResponse().getHeaders().add(CorrelatorFilter.HEADER, "trace-1");
+            return ex.getResponse().setComplete();
+        }).block();
+
+        assertThat(exchange.getResponse().getHeaders().get(CorrelatorFilter.HEADER)).containsExactly("trace-1");
     }
 
     private static MockServerWebExchange exchangeFor(String uri) {
