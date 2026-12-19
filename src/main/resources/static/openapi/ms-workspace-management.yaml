@@ -170,6 +170,25 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/WorkspaceMemberResponse"
+  /workspaces/{id}/me:
+    get:
+      tags:
+      - user-workspace-controller
+      operationId: getUserRole
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/UserRoleResponse"
   /me/workspaces:
     get:
       tags:
@@ -352,6 +371,18 @@ components:
         joinedAt:
           type: string
           format: date-time
+    UserRoleResponse:
+      type: object
+      properties:
+        workspaceId:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum:
+          - ADMIN
+          - EDITOR
+          - VIEWER
     UserWorkspaceResponse:
       type: object
       properties:
