@@ -117,7 +117,6 @@ spring:
                     key-resolver: "#{@authorizationHeaderKeyResolver}"
 
             # ── ms-audit ──────────────────────────────────────────────────────────
-            # Serviço ainda não implementado (Fase 5). Porta e context-path a confirmar.
             - id: ms-audit
               uri: ${MS_AUDIT_URI:http://ms-audit:8084}
               predicates:
