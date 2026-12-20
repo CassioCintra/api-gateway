@@ -73,7 +73,7 @@ class RoutesTest {
                         .POST(HttpRequest.BodyPublishers.ofString(
                                 """
                                 {"request":{"method":"ANY","urlPattern":".*"},\
-                                "response":{"status":200,"headers":{"X-Received-Host":"{{request.headers.Host}}"},"body":"{{request.path}}","transformers":["response-template"]}}"""))
+                                "response":{"status":200,"body":"{{request.path}}","transformers":["response-template"]}}"""))
                         .header("Content-Type", "application/json")
                         .build(),
                 HttpResponse.BodyHandlers.discarding()
@@ -110,12 +110,8 @@ class RoutesTest {
             "GET,  /invites/abc/info,           /users/v1/invites/abc/info",
             "POST, /invites/accept,             /users/v1/invites/accept",
             "POST, /auth/register,              /auth/register",
-            "GET,  /oauth2/authorize,           /oauth2/authorize",
             "POST, /oauth2/token,               /oauth2/token",
-            "POST, /oauth2/revoke,              /oauth2/revoke",
-            "GET,  /login,                      /login",
-            "GET,  /connect/logout,             /connect/logout",
-            "GET,  /default-ui.css,             /default-ui.css"
+            "POST, /oauth2/revoke,              /oauth2/revoke"
     })
     void shouldRewritePathToTheServiceContextPath(String method, String uri, String expectedPath) {
         webTestClient.method(HttpMethod.valueOf(method)).uri(uri)
@@ -126,19 +122,15 @@ class RoutesTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/login", "/oauth2/authorize", "/connect/logout"})
-    void shouldKeepThePublicHostOnTheLoginPages(String uri) {
-        webTestClient.get().uri(uri)
-                .exchange()
-                .expectHeader().valueEquals("X-Received-Host", "localhost:" + port);
-    }
-
-    @ParameterizedTest
     @ValueSource(strings = {
             "/auth/admin/clients",
             "/auth/users",
             "/internal/applications",
             "/oauth2/introspect",
+            "/oauth2/authorize",
+            "/login",
+            "/default-ui.css",
+            "/connect/logout",
             "/dashboard/test"
     })
     void shouldNotRouteWhatIsNotPublic(String uri) {

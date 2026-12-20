@@ -104,6 +104,10 @@ class SecurityConfigTest {
             "/auth/admin/clients",
             "/auth/users",
             "/oauth2/introspect",
+            "/oauth2/authorize",
+            "/login",
+            "/default-ui.css",
+            "/connect/logout",
             "/audit/"
     })
     void shouldRejectUnauthenticatedRequestsOnProtectedRoutes(String uri) {
@@ -116,12 +120,8 @@ class SecurityConfigTest {
     @ParameterizedTest
     @ValueSource(strings = {
             "/auth/register",
-            "/oauth2/authorize",
             "/oauth2/token",
             "/oauth2/revoke",
-            "/login",
-            "/connect/logout",
-            "/default-ui.css",
             "/invites/abc/info"
     })
     void shouldPermitPublicEndpointsWithoutToken(String uri) {

@@ -20,8 +20,7 @@ Ponto de entrada único do ecossistema Switchboard. Recebe todas as requisiçõe
 | Prefixo externo | Serviço de destino | Path no serviço |
 |---|---|---|
 | `/auth/register` | ms-auth `:9000` | igual |
-| `/oauth2/authorize`, `/login`, `/connect/logout`, `/default-ui.css` | ms-auth `:9000` | igual (telas de login e logout) |
-| `/oauth2/token`, `/oauth2/revoke` | ms-auth `:9000` | igual (tokens pedidos pelo BFF) |
+| `/oauth2/token`, `/oauth2/revoke` | ms-auth `:9000` | igual (login e tokens pedidos pelo BFF) |
 | `/me/**` | ms-workspace-management `:8082` | `/users/v1/me/**` |
 | `/invites/**` | ms-workspace-management `:8082` | `/users/v1/invites/**` |
 | `/flags/**` | ms-feature-flags `:8081` | `/feature-flag/v1/**` |
@@ -94,8 +93,7 @@ Aplicado a **todas as rotas** via `RedisRateLimiter` (token bucket). A chave é 
 | Rota | `replenishRate` | `burstCapacity` | Variáveis de ambiente |
 |---|---|---|---|
 | `/auth/register` (por IP) | 10 req/s | 20 req/s | `RATE_AUTH_REPLENISH` / `RATE_AUTH_BURST` |
-| Login e logout (por IP) | 10 req/s | 20 req/s | `RATE_LOGIN_REPLENISH` / `RATE_LOGIN_BURST` |
-| `/oauth2/token`, `/oauth2/revoke` | 50 req/s | 100 req/s | `RATE_TOKEN_REPLENISH` / `RATE_TOKEN_BURST` |
+| `/oauth2/token`, `/oauth2/revoke` (por credencial e pessoa) | 50 req/s | 100 req/s | `RATE_TOKEN_REPLENISH` / `RATE_TOKEN_BURST` |
 | `/me/**` | 30 req/s | 60 req/s | `RATE_ME_REPLENISH` / `RATE_ME_BURST` |
 | `/invites/**` | 30 req/s | 60 req/s | `RATE_INVITES_REPLENISH` / `RATE_INVITES_BURST` |
 | `/flags/**` | 20 req/s | 40 req/s | `RATE_FLAGS_REPLENISH` / `RATE_FLAGS_BURST` |
@@ -103,6 +101,8 @@ Aplicado a **todas as rotas** via `RedisRateLimiter` (token bucket). A chave é 
 | `/audit/**` | 20 req/s | 40 req/s | `RATE_AUDIT_REPLENISH` / `RATE_AUDIT_BURST` |
 
 Requisições acima do burst recebem `429 Too Many Requests`.
+
+Em `/oauth2/token`, a chave junta a credencial e o IP recebido em `X-Forwarded-For`, que o BFF preenche com o endereço da pessoa. Nas rotas limitadas por IP esse cabeçalho é ignorado, porque qualquer um pode escrevê-lo.
 
 ---
 
@@ -117,8 +117,6 @@ Requisições acima do burst recebem `429 Too Many Requests`.
 | `MS_AUDIT_URI` | `http://ms-audit:8084` | URI do ms-audit |
 | `REDIS_HOST` | `localhost` | Host do Redis |
 | `REDIS_PORT` | `6379` | Porta do Redis |
-| `AUTH_PUBLIC_ISSUER_URI` | `http://localhost:8090` | Issuer URI público (usado pelo Swagger UI para OAuth2) |
-| `GATEWAY_PUBLIC_URL` | `http://localhost:8090` | URL pública do gateway (OAuth2 redirect do Swagger UI) |
 | `RATE_AUTH_REPLENISH` | `10` | Rate limit replenish de `/auth/register` (req/s) |
 | `RATE_AUTH_BURST` | `20` | Rate limit burst de `/auth/register` (req/s) |
 | `RATE_FLAGS_REPLENISH` | `20` | Rate limit replenish de `/flags/**` (req/s) |

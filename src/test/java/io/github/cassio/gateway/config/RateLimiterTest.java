@@ -35,12 +35,12 @@ import static org.mockito.Mockito.when;
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
+                "spring.main.cloud-platform=kubernetes",
                 "spring.cloud.gateway.server.webflux.httpclient.connect-timeout=100",
                 "spring.cloud.gateway.server.webflux.httpclient.response-timeout=500ms",
                 "RATE_AUTH_REPLENISH=1",      "RATE_AUTH_BURST=5",
                 "RATE_FLAGS_REPLENISH=1",     "RATE_FLAGS_BURST=5",
                 "RATE_WORKSPACES_REPLENISH=1","RATE_WORKSPACES_BURST=5",
-                "RATE_LOGIN_REPLENISH=1",     "RATE_LOGIN_BURST=5",
                 "RATE_TOKEN_REPLENISH=1",     "RATE_TOKEN_BURST=5",
                 "RATE_ME_REPLENISH=1",        "RATE_ME_BURST=5",
                 "RATE_INVITES_REPLENISH=1",   "RATE_INVITES_BURST=5",
@@ -116,7 +116,6 @@ class RateLimiterTest {
     @ParameterizedTest
     @ValueSource(strings = {
             "/auth/register",
-            "/login",
             "/oauth2/token",
             "/invites/test",
             "/me/workspaces",
@@ -131,12 +130,39 @@ class RateLimiterTest {
     }
 
     @Test
-    void shouldLimitLoginAttemptsEvenWhenTheAuthorizationHeaderChanges() {
+    void shouldLimitEachClientApartWhenTheCredentialIsTheSame() {
+        assertThat(statusesFrom("203.0.113.1", "/oauth2/token")).contains(429);
+
+        assertThat(statusOf("/oauth2/token", BEARER_TOKEN, "203.0.113.2")).isEqualTo(200);
+    }
+
+    @Test
+    void shouldNotSpendTheLimitOfOthersWhenTheCredentialIsDifferent() {
+        assertThat(statusesFrom("203.0.113.1", "/oauth2/token")).contains(429);
+
+        assertThat(statusOf("/oauth2/token", "Basic other", "203.0.113.1")).isEqualTo(200);
+    }
+
+    @Test
+    void shouldKeepTheLimitOfTheRegistrationWhenTheForwardedAddressChanges() {
         var statuses = IntStream.range(0, 2 * BURST_CAPACITY)
-                .mapToObj(attempt -> statusOf("/connect/logout", "Basic attempt-" + attempt))
+                .mapToObj(attempt -> statusOf("/auth/register", "Basic attempt-" + attempt, "203.0.113." + attempt))
                 .toList();
 
         assertThat(statuses).contains(429);
+    }
+
+    private List<Integer> statusesFrom(String client, String uri) {
+        return IntStream.range(0, 2 * BURST_CAPACITY).mapToObj(request -> statusOf(uri, BEARER_TOKEN, client)).toList();
+    }
+
+    private int statusOf(String uri, String authorization, String client) {
+        return webTestClient.get().uri(uri)
+                        .header("Authorization", authorization)
+                        .header("X-Forwarded-For", client)
+                        .exchange()
+                        .returnResult(Void.class)
+                        .getStatus().value();
     }
 
     private List<Integer> statusesOf(int requests, String uri) {
