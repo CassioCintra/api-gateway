@@ -6,6 +6,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity;
 import org.springframework.security.config.web.server.ServerHttpSecurity;
@@ -16,14 +17,16 @@ import reactor.core.publisher.Mono;
 @EnableWebFluxSecurity
 public class SecurityConfig {
 
+    private static final String FORWARDED_CLIENT_HEADER = "X-Forwarded-For";
+
     @Bean
     public SecurityWebFilterChain securityWebFilterChain(ServerHttpSecurity http) {
         return http
                 .csrf(ServerHttpSecurity.CsrfSpec::disable)
                 .authorizeExchange(exchanges -> exchanges
                         .pathMatchers("/flags/internal/**").denyAll()
-                        .pathMatchers("/auth/register", "/login", "/default-ui.css", "/connect/logout").permitAll()
-                        .pathMatchers("/oauth2/authorize", "/oauth2/token", "/oauth2/revoke").permitAll()
+                        .pathMatchers("/auth/register").permitAll()
+                        .pathMatchers("/oauth2/token", "/oauth2/revoke").permitAll()
                         .pathMatchers(HttpMethod.GET, "/invites/*/info").permitAll()
                         .pathMatchers("/swagger-ui/**", "/swagger-ui.html", "/actuator/health").permitAll()
                         .anyExchange().authenticated())
@@ -42,9 +45,20 @@ public class SecurityConfig {
     }
 
     @Bean
+    KeyResolver credentialAndClientKeyResolver() {
+        return exchange -> authorizationHeaderKeyResolver().resolve(exchange)
+                .map(credential -> credential + "|" + forwardedClient(exchange.getRequest()));
+    }
+
+    @Bean
     KeyResolver clientIpKeyResolver() {
         return exchange -> Mono.justOrEmpty(exchange.getRequest().getRemoteAddress())
                 .map(address -> address.getAddress().getHostAddress())
                 .defaultIfEmpty("anonymous");
+    }
+
+    private static String forwardedClient(ServerHttpRequest request) {
+        var client = request.getHeaders().getFirst(FORWARDED_CLIENT_HEADER);
+        return client == null ? "" : client;
     }
 }
