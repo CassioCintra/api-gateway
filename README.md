@@ -108,6 +108,8 @@ Em `/oauth2/token`, a chave junta a credencial e o IP recebido em `X-Forwarded-F
 
 ## Variáveis de ambiente
 
+No cluster, as variáveis que não são segredo ficam em `k8s/common.env`. Para mudar só um valor, faça o merge na `main` com um commit `chore` (não gera versão) e rode o job `deploy` do Jenkins com o serviço e a versão em branco. Todo deploy, automático ou manual, usa as variáveis da `main` daquele momento.
+
 | Variável | Padrão | Descrição |
 |---|---|---|
 | `MS_AUTH_ISSUER_URI` | `http://ms-auth:9000` | Issuer URI para validação JWT |
