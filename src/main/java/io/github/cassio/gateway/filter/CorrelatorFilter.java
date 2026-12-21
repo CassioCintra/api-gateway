@@ -10,6 +10,7 @@ import org.springframework.web.server.WebFilter;
 import org.springframework.web.server.WebFilterChain;
 import reactor.core.publisher.Mono;
 
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -19,14 +20,14 @@ public class CorrelatorFilter implements WebFilter, Ordered {
 
     public static final String HEADER = "X-Correlator";
     public static final String MDC_KEY = "correlator";
-    private static final String HEALTH_CHECK_PATH = "/actuator/health";
+    private static final Set<String> MONITORING_PATHS = Set.of("/actuator/health", "/actuator/prometheus");
     private static final Pattern INVITE_TOKEN = Pattern.compile("(/invites/)[^/]+(/info)");
     private static final Pattern ID_TOKEN_HINT = Pattern.compile("(id_token_hint=)[^&]*");
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
         ServerHttpRequest request = exchange.getRequest();
-        if (request.getURI().getPath().equals(HEALTH_CHECK_PATH)) return chain.filter(exchange);
+        if (MONITORING_PATHS.contains(request.getURI().getPath())) return chain.filter(exchange);
 
         String correlator = request.getHeaders().getFirst(HEADER);
         boolean propagated = correlator != null && !correlator.isBlank();
