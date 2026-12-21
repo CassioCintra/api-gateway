@@ -6,6 +6,35 @@ servers:
 - url: http://localhost:8081/feature-flag/v1
   description: Local
 paths:
+  /flags/{key}/environments/{env}:
+    put:
+      tags:
+      - feature-flag-controller
+      operationId: setEnvironmentState
+      parameters:
+      - name: key
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: env
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EnvironmentStateRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/FeatureFlagResponse"
   /flags:
     get:
       tags:
@@ -170,35 +199,11 @@ paths:
                 $ref: "#/components/schemas/EvaluationResponse"
 components:
   schemas:
-    CreateFlagRequest:
+    EnvironmentStateRequest:
       type: object
       properties:
-        flagName:
-          type: string
-        serviceName:
-          type: string
-        type:
-          type: string
-          enum:
-          - BOOLEAN
-          - ROLLOUT
-          - MULTIVARIATE
-        rollout:
-          type: integer
-          format: int32
-        environments:
-          type: object
-          additionalProperties:
-            type: boolean
-        tags:
-          type: array
-          items:
-            type: string
-        owner:
-          type: string
-        expiresAt:
-          type: string
-          format: date
+        enabled:
+          type: boolean
     FeatureFlagResponse:
       type: object
       properties:
@@ -233,6 +238,35 @@ components:
           format: date
         enabled:
           type: boolean
+    CreateFlagRequest:
+      type: object
+      properties:
+        flagName:
+          type: string
+        serviceName:
+          type: string
+        type:
+          type: string
+          enum:
+          - BOOLEAN
+          - ROLLOUT
+          - MULTIVARIATE
+        rollout:
+          type: integer
+          format: int32
+        environments:
+          type: object
+          additionalProperties:
+            type: boolean
+        tags:
+          type: array
+          items:
+            type: string
+        owner:
+          type: string
+        expiresAt:
+          type: string
+          format: date
     EvaluateBatchRequest:
       type: object
       properties:

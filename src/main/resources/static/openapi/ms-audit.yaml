@@ -1,8 +1,152 @@
 openapi: 3.1.0
 info:
   title: ms-audit
-  description: Trilha de auditoria de eventos do ecossistema Switchboard. (Fase 5)
   version: 0.0.1-SNAPSHOT
 servers:
-  - url: http://localhost:8084
-paths: {}
+- url: http://localhost:8084/audit/v1
+  description: Local
+paths:
+  /events:
+    get:
+      tags:
+      - audit-event-controller
+      operationId: listEvents
+      parameters:
+      - name: source
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - FLAG_EVENT
+          - USER_INVITED
+          - WORKSPACE_EVENT
+          - TOKEN_REVOKED
+      - name: action
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: actorId
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: resourceId
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: pageable
+        in: query
+        required: true
+        schema:
+          $ref: "#/components/schemas/Pageable"
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PagedModelAuditEventResponse"
+  /events/{id}:
+    get:
+      tags:
+      - audit-event-controller
+      operationId: getEvent
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/AuditEventResponse"
+components:
+  schemas:
+    Pageable:
+      type: object
+      properties:
+        page:
+          type: integer
+          format: int32
+          minimum: 0
+        size:
+          type: integer
+          format: int32
+          minimum: 1
+        sort:
+          type: array
+          items:
+            type: string
+    AuditEventResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        source:
+          type: string
+          enum:
+          - FLAG_EVENT
+          - USER_INVITED
+          - WORKSPACE_EVENT
+          - TOKEN_REVOKED
+        action:
+          type: string
+        actorId:
+          type: string
+        actorName:
+          type: string
+        resourceId:
+          type: string
+        payload:
+          type: object
+          additionalProperties: {}
+        occurredAt:
+          type: string
+          format: date-time
+        correlator:
+          type: string
+    PageMetadata:
+      type: object
+      properties:
+        size:
+          type: integer
+          format: int64
+        number:
+          type: integer
+          format: int64
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int64
+    PagedModelAuditEventResponse:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditEventResponse"
+        page:
+          $ref: "#/components/schemas/PageMetadata"
