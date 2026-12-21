@@ -1,6 +1,8 @@
 package io.github.cassio.gateway.filter;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
@@ -99,12 +101,13 @@ class CorrelatorFilterTest {
         assertThat(output).contains("client_id=bff-dashboard").doesNotContain("header.payload.signature");
     }
 
-    @Test
+    @ParameterizedTest
+    @ValueSource(strings = {"/actuator/health", "/actuator/prometheus"})
     @ExtendWith(OutputCaptureExtension.class)
-    void shouldNotLogHealthChecks(CapturedOutput output) {
-        filter.filter(exchangeFor("/actuator/health"), ex -> Mono.empty()).block();
+    void shouldNotLogMonitoringRequests(String path, CapturedOutput output) {
+        filter.filter(exchangeFor(path), ex -> Mono.empty()).block();
 
-        assertThat(output).doesNotContain("/actuator/health");
+        assertThat(output).doesNotContain("/actuator/");
     }
 
     @Test

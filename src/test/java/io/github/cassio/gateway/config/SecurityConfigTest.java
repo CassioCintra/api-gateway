@@ -10,6 +10,8 @@ import reactor.core.publisher.Mono;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
+import org.springframework.boot.micrometer.tracing.test.autoconfigure.AutoConfigureTracing;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.security.oauth2.jwt.ReactiveJwtDecoder;
@@ -26,12 +28,15 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Duration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
 @Testcontainers(disabledWithoutDocker = true)
+@AutoConfigureMetrics
+@AutoConfigureTracing
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
@@ -151,6 +156,40 @@ class SecurityConfigTest {
     }
 
     @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void shouldKeepTheTraceOfTheCallerUpToTheService(CapturedOutput output) throws Exception {
+        var traceId = "4bf92f3577b34da6a3ce929d0e0e4736";
+
+        webTestClient.post()
+                .uri("/auth/register")
+                .header("traceparent", "00-" + traceId + "-00f067aa0ba902b7-01")
+                .exchange()
+                .expectStatus().isOk();
+
+        var received = HttpClient.newHttpClient().send(
+                HttpRequest.newBuilder(URI.create(wireMockUrl() + "/__admin/requests?limit=50")).build(),
+                HttpResponse.BodyHandlers.ofString()).body();
+        assertThat(received).containsPattern("\"traceparent\"\\s*:\\s*\"00-" + traceId + "-");
+        awaitLog(output, "[" + traceId + "] INFO  CorrelatorFilter - ← POST /auth/register");
+        assertThat(output).contains("[" + traceId + "] INFO  CorrelatorFilter - → POST /auth/register");
+    }
+
+    @Test
+    void shouldExposeMetricsWithoutToken() {
+        webTestClient.get().uri("/actuator/health").exchange();
+
+        var metrics = webTestClient.get()
+                .uri("/actuator/prometheus")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(String.class)
+                .returnResult()
+                .getResponseBody();
+
+        assertThat(metrics).contains("jvm_memory_used_bytes{application=\"gateway\"", "http_server_requests_seconds_bucket");
+    }
+
+    @Test
     void shouldPermitSwaggerUiWithoutToken() {
         webTestClient.get()
                 .uri("/swagger-ui.html")
@@ -187,7 +226,7 @@ class SecurityConfigTest {
 
     @Test
     @ExtendWith(OutputCaptureExtension.class)
-    void shouldLogTheStatusOfUnknownRoutes(CapturedOutput output) {
+    void shouldLogTheStatusOfUnknownRoutes(CapturedOutput output) throws Exception {
         when(jwtDecoder.decode(anyString())).thenReturn(Mono.just(
                 Jwt.withTokenValue("token").header("alg", "none").subject("user").build()));
 
@@ -197,6 +236,14 @@ class SecurityConfigTest {
                 .exchange()
                 .expectStatus().isNotFound();
 
-        assertThat(output).containsPattern("← GET /unknown \\[Status:404");
+        awaitLog(output, "← GET /unknown [Status:404");
+    }
+
+    private static void awaitLog(CapturedOutput output, String text) throws InterruptedException {
+        var deadline = System.nanoTime() + Duration.ofSeconds(2).toNanos();
+        while (!output.getOut().contains(text) && System.nanoTime() < deadline) {
+            Thread.sleep(20);
+        }
+        assertThat(output.getOut()).contains(text);
     }
 }
