@@ -27,7 +27,7 @@ public class SecurityConfig {
                         .pathMatchers("/flags/internal/**").denyAll()
                         .pathMatchers("/auth/register").permitAll()
                         .pathMatchers("/oauth2/token", "/oauth2/revoke").permitAll()
-                        .pathMatchers(HttpMethod.GET, "/invites/*/info").permitAll()
+                        .pathMatchers(HttpMethod.POST, "/invites/info").permitAll()
                         .pathMatchers("/swagger-ui/**", "/swagger-ui.html", "/actuator/health").permitAll()
                         .anyExchange().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2.jwt(Customizer.withDefaults()))

@@ -27,7 +27,7 @@ Ponto de entrada único do ecossistema Switchboard. Recebe todas as requisiçõe
 | `/workspaces/**` | ms-workspace-management `:8082` | `/users/v1/workspaces/**` |
 | `/audit/**` | ms-audit `:8084` | `/audit/v1/**` *(Fase 5)* |
 
-> Não exigem JWT: as rotas do ms-auth acima e `GET /invites/{token}/info`. O resto do ms-auth (`/auth/admin/**`, `/auth/users`, `/internal/**`) e `/flags/internal/**` não são acessíveis pelo gateway.
+> Não exigem JWT: as rotas do ms-auth acima e `POST /invites/info` (o token do convite vai no corpo). O resto do ms-auth (`/auth/admin/**`, `/auth/users`, `/internal/**`) e `/flags/internal/**` não são acessíveis pelo gateway.
 
 ---
 

@@ -188,7 +188,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AcceptInviteRequest"
+              $ref: "#/components/schemas/InviteTokenRequest"
         required: true
       responses:
         "204":
@@ -273,17 +273,17 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/UserWorkspaceResponse"
-  /invites/{token}/info:
-    get:
+  /invites/info:
+    post:
       tags:
       - invite-accept-controller
       operationId: getInviteInfo
-      parameters:
-      - name: token
-        in: path
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InviteTokenRequest"
         required: true
-        schema:
-          type: string
       responses:
         "200":
           description: OK
@@ -425,6 +425,8 @@ components:
         createdAt:
           type: string
           format: date-time
+        invitedBy:
+          type: string
     CreateApplicationRequest:
       type: object
       properties:
@@ -446,7 +448,7 @@ components:
           type: string
         clientSecret:
           type: string
-    AcceptInviteRequest:
+    InviteTokenRequest:
       type: object
       properties:
         token:
@@ -481,6 +483,9 @@ components:
           - EDITOR
           - VIEWER
         joinedAt:
+          type: string
+          format: date-time
+        lastAccessedAt:
           type: string
           format: date-time
     UserRoleResponse:
@@ -552,3 +557,5 @@ components:
           - ACCEPTED
           - EXPIRED
           - REVOKED
+        invitedBy:
+          type: string
