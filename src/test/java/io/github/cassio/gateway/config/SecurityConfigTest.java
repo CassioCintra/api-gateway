@@ -121,14 +121,25 @@ class SecurityConfigTest {
     @ValueSource(strings = {
             "/auth/register",
             "/oauth2/token",
-            "/oauth2/revoke",
-            "/invites/abc/info"
+            "/oauth2/revoke"
     })
     void shouldPermitPublicEndpointsWithoutToken(String uri) {
         webTestClient.get()
                 .uri(uri)
                 .exchange()
                 .expectStatus().isOk();
+    }
+
+    @Test
+    void shouldShowAnInviteWithoutTokenOnlyWhenItsTokenComesInTheBody() {
+        webTestClient.post()
+                .uri("/invites/info")
+                .exchange()
+                .expectStatus().isOk();
+        webTestClient.get()
+                .uri("/invites/abc/info")
+                .exchange()
+                .expectStatus().isUnauthorized();
     }
 
     @Test

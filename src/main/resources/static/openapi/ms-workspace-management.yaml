@@ -179,6 +179,24 @@ paths:
       responses:
         "204":
           description: No Content
+  /invites/info:
+    post:
+      tags:
+      - invite-accept-controller
+      operationId: getInviteInfo
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InviteTokenRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/InviteInfoResponse"
   /invites/accept:
     post:
       tags:
@@ -188,11 +206,15 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AcceptInviteRequest"
+              $ref: "#/components/schemas/InviteTokenRequest"
         required: true
       responses:
-        "204":
-          description: No Content
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/AcceptedInviteResponse"
   /workspaces/{id}/members/{userId}/role:
     patch:
       tags:
@@ -273,24 +295,6 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/UserWorkspaceResponse"
-  /invites/{token}/info:
-    get:
-      tags:
-      - invite-accept-controller
-      operationId: getInviteInfo
-      parameters:
-      - name: token
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/InviteInfoResponse"
   /workspaces/{id}/members/{userId}:
     delete:
       tags:
@@ -425,6 +429,19 @@ components:
         createdAt:
           type: string
           format: date-time
+        invitedBy:
+          type: string
+        emailStatus:
+          type: string
+          enum:
+          - SENDING
+          - SENT
+          - FAILED
+        emailFailure:
+          type: string
+          enum:
+          - REJECTED
+          - UNAVAILABLE
     CreateApplicationRequest:
       type: object
       properties:
@@ -446,7 +463,7 @@ components:
           type: string
         clientSecret:
           type: string
-    AcceptInviteRequest:
+    InviteTokenRequest:
       type: object
       properties:
         token:
@@ -454,6 +471,37 @@ components:
           minLength: 1
       required:
       - token
+    InviteInfoResponse:
+      type: object
+      properties:
+        email:
+          type: string
+        workspaceName:
+          type: string
+        role:
+          type: string
+          enum:
+          - ADMIN
+          - EDITOR
+          - VIEWER
+        expiresAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+          - PENDING
+          - ACCEPTED
+          - EXPIRED
+          - REVOKED
+        invitedBy:
+          type: string
+    AcceptedInviteResponse:
+      type: object
+      properties:
+        workspaceId:
+          type: string
+          format: uuid
     ChangeRoleRequest:
       type: object
       properties:
@@ -481,6 +529,9 @@ components:
           - EDITOR
           - VIEWER
         joinedAt:
+          type: string
+          format: date-time
+        lastAccessedAt:
           type: string
           format: date-time
     UserRoleResponse:
@@ -529,26 +580,3 @@ components:
         lastAccessedAt:
           type: string
           format: date-time
-    InviteInfoResponse:
-      type: object
-      properties:
-        email:
-          type: string
-        workspaceName:
-          type: string
-        role:
-          type: string
-          enum:
-          - ADMIN
-          - EDITOR
-          - VIEWER
-        expiresAt:
-          type: string
-          format: date-time
-        status:
-          type: string
-          enum:
-          - PENDING
-          - ACCEPTED
-          - EXPIRED
-          - REVOKED

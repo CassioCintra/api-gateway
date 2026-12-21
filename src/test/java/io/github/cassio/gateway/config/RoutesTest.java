@@ -107,7 +107,7 @@ class RoutesTest {
             "GET,  /flags/flags,                /feature-flag/v1/flags",
             "GET,  /audit/events,               /audit/v1/events",
             "GET,  /me/workspaces,              /users/v1/me/workspaces",
-            "GET,  /invites/abc/info,           /users/v1/invites/abc/info",
+            "POST, /invites/info,                /users/v1/invites/info",
             "POST, /invites/accept,             /users/v1/invites/accept",
             "POST, /auth/register,              /auth/register",
             "POST, /oauth2/token,               /oauth2/token",
