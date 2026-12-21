@@ -13,4 +13,9 @@ public class ObservationConfig {
         return (name, context) -> !(context instanceof ServerRequestObservationContext server
                 && server.getCarrier().getPath().pathWithinApplication().value().startsWith("/actuator/"));
     }
+
+    @Bean
+    ObservationPredicate skipSecurityOutsideRequests() {
+        return (name, context) -> !(name.startsWith("spring.security.") && context.getParentObservation() == null);
+    }
 }
