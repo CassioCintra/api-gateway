@@ -177,6 +177,7 @@ class SecurityConfigTest {
     @Test
     void shouldExposeMetricsWithoutToken() {
         webTestClient.get().uri("/actuator/health").exchange();
+        webTestClient.get().uri("/flags/flags").exchange();
 
         var metrics = webTestClient.get()
                 .uri("/actuator/prometheus")
@@ -187,6 +188,7 @@ class SecurityConfigTest {
                 .getResponseBody();
 
         assertThat(metrics).contains("jvm_memory_used_bytes{application=\"gateway\"", "http_server_requests_seconds_bucket");
+        assertThat(metrics).doesNotContain("uri=\"/actuator");
     }
 
     @Test
